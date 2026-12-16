@@ -92,38 +92,22 @@ form.addEventListener("submit", async (e) => {
   sendBtn.disabled = true;
   statusEl.textContent = "Enviando…";
 
-  // 1) Netlify Forms (cuando la web está publicada en Netlify)
-  const sendNetlify = async () => {
-    const body = new URLSearchParams(new FormData(form)).toString();
-    const res = await fetch("/", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body,
-    });
-    if (!res.ok) throw new Error(`Netlify ${res.status}`);
-  };
-  // 2) FormSubmit como alternativa
-  const sendFormSubmit = async () => {
+  try {
     const res = await fetch(`https://formsubmit.co/ajax/${CONTACT_EMAIL}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(data),
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok || String(json.success) === "false") throw new Error(json.message || res.statusText);
-  };
-
-  try {
-    const onNetlify = !["localhost", "127.0.0.1", ""].includes(location.hostname);
-    if (onNetlify) {
-      try { await sendNetlify(); } catch (e) { console.warn(e); await sendFormSubmit(); }
-    } else {
-      await sendFormSubmit();
-    }
+    if (!res.ok || String(json.success) !== "true") throw new Error(json.message || `FormSubmit ${res.status}`);
     form.reset();
     statusEl.textContent = "¡Gracias! Tu mensaje se ha enviado. Te responderé pronto.";
   } catch (err) {
-    statusEl.innerHTML = `No se ha podido enviar. Escríbeme directamente a <a href="mailto:${CONTACT_EMAIL}" style="text-decoration:underline">${CONTACT_EMAIL}</a>.`;
+    // FormSubmit no entrega nada hasta que se pulsa el enlace de activación que manda a CONTACT_EMAIL
+    const pending = /activat/i.test(err.message);
+    statusEl.innerHTML = pending
+      ? `El formulario está pendiente de activación. Mientras tanto, escríbeme a <a href="mailto:${CONTACT_EMAIL}" style="text-decoration:underline">${CONTACT_EMAIL}</a>.`
+      : `No se ha podido enviar. Escríbeme directamente a <a href="mailto:${CONTACT_EMAIL}" style="text-decoration:underline">${CONTACT_EMAIL}</a>.`;
     console.error(err);
   } finally {
     sendBtn.disabled = false;
